@@ -4,7 +4,7 @@ Architecture: all
 Maintainer: Sem <267395323+c1nq@users.noreply.github.com>
 Section: metapackages
 Priority: optional
-Depends: tezcaros-base, kde-plasma-desktop, sddm, sddm-theme-breeze, plymouth, plymouth-themes, konsole, dolphin, ark, okular, gwenview, kate, spectacle, kcalc, plasma-nm, plasma-pa, plasma-discover, plasma-discover-backend-flatpak, firefox-esr, libreoffice-writer, libreoffice-calc, libreoffice-impress, libreoffice-l10n-nl, mpv, elisa, keepassxc, pipewire-audio, wireplumber, bluez, fonts-noto-core, fonts-noto-color-emoji, fonts-jetbrains-mono, xdg-desktop-portal-kde, flatpak-kcm
+Depends: tezcaros-base, kde-plasma-desktop, sddm, sddm-theme-breeze, plymouth, plymouth-themes, konsole, dolphin, ark, okular, gwenview, kate, kde-spectacle, kcalc, plasma-nm, plasma-pa, plasma-discover, plasma-discover-backend-flatpak, firefox-esr, libreoffice-writer, libreoffice-calc, libreoffice-impress, libreoffice-l10n-nl, mpv, elisa, keepassxc, pipewire-audio, wireplumber, bluez, fonts-noto-core, fonts-noto-color-emoji, fonts-jetbrains-mono, xdg-desktop-portal-kde, kde-config-flatpak
 Description: Tezcaros Linux desktop: KDE Plasma met programma's
  KDE Plasma 6 op Wayland met bestandsbeheer, media, kantoor, browser en
  wachtwoordmanager.
