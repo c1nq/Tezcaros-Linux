@@ -71,13 +71,15 @@ jobs:
       - name: QEMU en OVMF installeren
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 ovmf xorriso
       - name: Boottest
-        run: LOG=out/serial.log tests/boot-test.sh out/tezcaros-amd64.iso 900
+        run: LOG=out/serial.log REPORT=out/report.log tests/boot-test.sh out/tezcaros-amd64.iso 900
       - name: Seriele log bewaren
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: serial-log
-          path: out/serial.log
+          path: |
+            out/serial.log
+            out/report.log
           if-no-files-found: ignore
       - name: ISO bewaren
         uses: actions/upload-artifact@v6

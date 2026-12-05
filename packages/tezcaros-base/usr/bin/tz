@@ -11,7 +11,7 @@ set -o pipefail
 readonly TZ_VERSION="@VERSION@"
 readonly KALI_IMAGE="docker.io/kalilinux/kali-rolling:latest"
 readonly KALI_NAME="tz-kali"
-readonly BACKUP_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/tezcaros/backup.env"
+readonly BACKUP_ENV="${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/tezcaros/backup.env"
 
 PLAIN=0
 FAILS=0
