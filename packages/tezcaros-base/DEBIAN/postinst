@@ -2,6 +2,7 @@
 set -e
 if [ "$1" = "configure" ]; then
 	ln -sf /usr/lib/tezcaros/os-release /usr/lib/os-release
+	ln -sfn ../usr/lib/os-release /etc/os-release
 
 	if command -v plymouth-set-default-theme >/dev/null 2>&1; then
 		plymouth-set-default-theme tezcaros || true

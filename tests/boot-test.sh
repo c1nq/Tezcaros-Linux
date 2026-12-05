@@ -57,11 +57,15 @@ main() {
 
 	local fails=0
 	grep -q 'TEZCAROS-CI-END' "$log" || { echo "FOUT: geen volledig CI rapport binnen ${timeout}s"; tail -n 80 "${LOG:-$work/serial.log}" 2>/dev/null || true; exit 1; }
-	for unit in sddm nftables systemd-resolved apparmor NetworkManager; do
+	# apparmor.service wordt door Debian bewust overgeslagen op een live overlay
+	# (ConditionPathExists=!/run/live/overlay/work), daarom niet in deze lijst.
+	grep -q 'ConditionResult=no' "$log" && echo "let op: apparmor.service overgeslagen op live overlay (verwacht)"
+	for unit in sddm nftables systemd-resolved NetworkManager; do
 		grep -q "unit $unit: active" "$log" || { echo "FOUT: $unit niet actief"; fails=$((fails + 1)); }
 	done
 	grep -q 'nft tezcaros table: loaded' "$log" || { echo "FOUT: firewall regels niet geladen"; fails=$((fails + 1)); }
 	grep -q 'apparmor: Yes' "$log" || { echo "FOUT: AppArmor uit"; fails=$((fails + 1)); }
+	grep -q '\[PASS\] DNS over TLS strikt' "$log" || { echo "FOUT: DNS over TLS niet strikt"; fails=$((fails + 1)); }
 	grep -q 'os: Tezcaros Linux' "$log" || { echo "FOUT: os-release niet Tezcaros"; fails=$((fails + 1)); }
 	grep "^lynis hardening_index=" "$log" || echo "let op: geen Lynis index in het rapport"
 

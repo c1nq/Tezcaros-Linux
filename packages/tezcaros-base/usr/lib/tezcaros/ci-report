@@ -13,6 +13,8 @@ ls -l /etc/os-release /usr/lib/os-release /usr/lib/os-release.debian /usr/lib/te
 dpkg-divert --list 2>/dev/null | grep os-release
 echo "apparmor.service: $(systemctl show -p ActiveState,SubState,Result,ConditionResult apparmor.service | tr '\n' ' ')"
 echo "apparmor profiles: $(aa-status --profiled 2>/dev/null) geladen, $(aa-status --enforced 2>/dev/null) enforce"
+echo "resolvectl:"
+resolvectl status 2>&1 | head -6
 echo "failed units:"
 systemctl --failed --no-legend --plain 2>/dev/null
 nft list table inet tezcaros >/dev/null 2>&1 && echo "nft tezcaros table: loaded" || echo "nft tezcaros table: MISSING"

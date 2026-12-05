@@ -124,7 +124,17 @@ cmd_status() {
 }
 
 dot_mode() {
-	resolvectl status 2>/dev/null | awk -F': ' '/DNSOverTLS/ {print $2; exit}' | sed 's/^ *//' || true
+	# systemd 257 toont in de Global sectie bijvoorbeeld:
+	#   Protocols: -LLMNR -mDNS +DNSOverTLS DNSSEC=allow-downgrade/supported
+	# Opportunistisch staat er als DNSOverTLS=opportunistic.
+	local proto
+	proto=$(resolvectl status 2>/dev/null | awk '/Protocols:/ {print; exit}')
+	case $proto in
+		*+DNSOverTLS*) echo yes ;;
+		*DNSOverTLS=opportunistic*) echo opportunistic ;;
+		*-DNSOverTLS*) echo no ;;
+		*) resolvectl status 2>/dev/null | awk -F': ' '/DNSOverTLS setting/ {print $2; exit}' | sed 's/^ *//' ;;
+	esac
 }
 
 cmd_check() {
@@ -166,8 +176,10 @@ cmd_check() {
 		result PASS "firewall (nftables) is actief"
 	fi
 
-	if [[ $(aa-enabled 2>/dev/null) == "Yes" ]]; then
-		result PASS "AppArmor is ingeschakeld"
+	if is_live; then
+		result WARN "live sessie: Debian laadt geen AppArmor profielen op een live overlay, wel na installatie"
+	elif [[ $(aa-enabled 2>/dev/null) == "Yes" ]] && systemctl is-active --quiet apparmor.service; then
+		result PASS "AppArmor is ingeschakeld en profielen zijn geladen"
 	else
 		result FAIL "AppArmor is niet ingeschakeld"
 	fi
