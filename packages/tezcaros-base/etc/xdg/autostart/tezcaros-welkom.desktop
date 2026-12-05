@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tezcaros welkom
+Exec=/usr/bin/tezcaros-welkom
+Icon=tezcaros
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+NoDisplay=true

@@ -1,0 +1,13 @@
+Package: tezcaros-hardening
+Version: @VERSION@
+Architecture: all
+Maintainer: Sem <267395323+c1nq@users.noreply.github.com>
+Section: metapackages
+Priority: optional
+Depends: tezcaros-base, apparmor, apparmor-utils, apparmor-profiles, apparmor-profiles-extra, nftables, systemd-resolved, network-manager, unattended-upgrades, apt-listchanges, needrestart, cryptsetup-initramfs, libpam-u2f, pamu2fcfg, fido2-tools, bubblewrap, flatpak, lynis, restic, borgbackup, debsums
+Suggests: opensnitch, usbguard
+Description: Tezcaros Linux hardening: firewall, sysctl, AppArmor en meer
+ Zet nftables standaard dicht voor inkomend verkeer, past kernel en sysctl
+ hardening toe, blokkeert ongebruikte kernelmodules, regelt DNS over TLS,
+ MAC randomisatie en automatische beveiligingsupdates, en voegt een
+ optionele FIDO2 tweede factor toe via pam_u2f.

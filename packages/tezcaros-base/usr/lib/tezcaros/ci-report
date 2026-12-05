@@ -1,0 +1,20 @@
+#!/bin/sh
+# Schrijft de staat van het systeem naar de seriele console voor de QEMU boottest in CI.
+echo "TEZCAROS-CI-BEGIN"
+# shellcheck source=/dev/null
+. /etc/os-release && echo "os: $PRETTY_NAME"
+echo "kernel: $(uname -r)"
+echo "cmdline: $(cat /proc/cmdline)"
+for u in sddm nftables systemd-resolved apparmor NetworkManager; do
+	echo "unit $u: $(systemctl is-active "$u" 2>/dev/null)"
+done
+echo "failed units:"
+systemctl --failed --no-legend --plain 2>/dev/null
+nft list table inet tezcaros >/dev/null 2>&1 && echo "nft tezcaros table: loaded" || echo "nft tezcaros table: MISSING"
+echo "apparmor: $(aa-enabled 2>/dev/null)"
+tz check --plain || true
+if command -v lynis >/dev/null 2>&1; then
+	lynis audit system --quick --no-colors --quiet >/dev/null 2>&1 || true
+	grep -E "^hardening_index=" /var/log/lynis-report.dat 2>/dev/null | sed "s/^/lynis /"
+fi
+echo "TEZCAROS-CI-END"

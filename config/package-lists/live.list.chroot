@@ -1,0 +1,6 @@
+# Alleen nodig op de live ISO en voor de installer
+live-boot
+live-config
+live-config-systemd
+calamares
+calamares-settings-debian

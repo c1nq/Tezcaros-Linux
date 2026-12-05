@@ -1,0 +1,8 @@
+[Daemon]
+Autolock=true
+LockOnResume=true
+Timeout=5
+LockGrace=0
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=/usr/share/wallpapers/Tezcaros

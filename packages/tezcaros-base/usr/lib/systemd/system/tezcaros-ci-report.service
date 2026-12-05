@@ -1,0 +1,14 @@
+[Unit]
+Description=Tezcaros CI rapport naar seriele console
+ConditionKernelCommandLine=tezcaros.ci=1
+After=graphical.target nftables.service systemd-resolved.service apparmor.service
+Wants=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/tezcaros/ci-report
+StandardOutput=tty
+TTYPath=/dev/ttyS0
+
+[Install]
+WantedBy=graphical.target

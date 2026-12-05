@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+if [ "$1" = "configure" ]; then
+	ln -sf /usr/lib/tezcaros/os-release /usr/lib/os-release
+
+	if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+		plymouth-set-default-theme tezcaros || true
+	fi
+	if [ -d /run/systemd/system ] && command -v update-initramfs >/dev/null 2>&1; then
+		update-initramfs -u || true
+	fi
+	deb-systemd-helper enable tezcaros-ci-report.service >/dev/null || true
+fi
+exit 0

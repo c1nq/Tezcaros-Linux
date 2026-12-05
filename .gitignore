@@ -1,0 +1,13 @@
+# live-build output
+/.build/
+/cache/
+/chroot/
+/binary/
+/local/
+/config/packages.chroot/*.deb
+*.iso
+*.contents
+*.files
+*.packages
+*.log
+/out/

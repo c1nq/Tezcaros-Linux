@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Tezcaros
+Description=Tezcaros Linux opstartscherm met logo en LUKS wachtwoordprompt
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tezcaros
+ScriptFile=/usr/share/plymouth/themes/tezcaros/tezcaros.script

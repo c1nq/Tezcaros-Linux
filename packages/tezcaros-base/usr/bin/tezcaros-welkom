@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+#
+# tezcaros-welkom - first boot setup na de eerste login op een geinstalleerd systeem.
+# Zet het thema, en biedt FIDO2, SSH sleutel, VSCodium en back-up aan.
+# Opnieuw draaien kan altijd: tezcaros-welkom --opnieuw
+
+set -o nounset
+set -o pipefail
+
+readonly MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/tezcaros/welkom-klaar"
+readonly TITLE="Tezcaros welkom"
+
+ask() { kdialog --title "$TITLE" --yesno "$(printf '%b' "$1")"; }
+info() { kdialog --title "$TITLE" --msgbox "$(printf '%b' "$1")"; }
+fail() { kdialog --title "$TITLE" --error "$(printf '%b' "$1")"; }
+
+apply_theme() {
+	command -v plasma-apply-lookandfeel >/dev/null && plasma-apply-lookandfeel -a org.kde.breezedark.desktop >/dev/null 2>&1
+	command -v plasma-apply-wallpaperimage >/dev/null && plasma-apply-wallpaperimage /usr/share/wallpapers/Tezcaros >/dev/null 2>&1
+	return 0
+}
+
+fido2_present() { command -v fido2-token >/dev/null && [[ -n $(fido2-token -L 2>/dev/null) ]]; }
+
+setup_u2f_login() {
+	ask "FIDO2 sleutel koppelen als tweede factor voor inloggen en sudo?\n\nNa dit koppelen heb je de sleutel ALTIJD nodig om in te loggen. Koppel bij voorkeur ook een tweede reservesleutel." || return 0
+	local line
+	kdialog --title "$TITLE" --passivepopup "Raak je sleutel aan als hij knippert" 10 &
+	if ! line=$(pamu2fcfg -u "$USER"); then
+		fail "Koppelen mislukt. Zit de sleutel erin?"
+		return 0
+	fi
+	if printf '%s\n' "$line" | pkexec tee -a /etc/tezcaros/u2f_mappings >/dev/null; then
+		info "Sleutel gekoppeld. Test het eerst met: sudo true\n\nKwijt? Log in via een herstel USB en haal je regel uit /etc/tezcaros/u2f_mappings."
+	else
+		fail "Opslaan mislukt (geen beheerdersrechten)."
+	fi
+}
+
+setup_ssh_sk() {
+	[[ -e $HOME/.ssh/id_ed25519_sk ]] && return 0
+	ask "SSH sleutel maken die op je FIDO2 sleutel staat (ed25519-sk)?" || return 0
+	mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+	konsole --hold -e ssh-keygen -t ed25519-sk -f "$HOME/.ssh/id_ed25519_sk"
+}
+
+setup_vscodium() {
+	ask "VSCodium installeren als Flatpak (sandboxed) van Flathub?" || return 0
+	flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo &&
+		konsole --hold -e flatpak install --user --assumeyes flathub com.vscodium.codium
+}
+
+setup_backup() {
+	ask "Versleutelde back-up met restic instellen? (tz backup init)" || return 0
+	konsole --hold -e tz backup init
+}
+
+main() {
+	[[ ${1:-} == "--opnieuw" ]] && rm -f "$MARKER"
+	[[ -e $MARKER ]] && exit 0
+
+	apply_theme
+
+	# In de live sessie alleen het thema, de rest hoort bij een installatie
+	if grep -qw 'boot=live' /proc/cmdline; then
+		exit 0
+	fi
+
+	info "Welkom bij Tezcaros Linux.\n\nIn een paar stappen zetten we de beveiliging af. Alles kun je later nog doen met: tezcaros-welkom --opnieuw"
+
+	if fido2_present; then
+		setup_u2f_login
+		setup_ssh_sk
+	else
+		info "Geen FIDO2 sleutel gevonden. Steek hem later in en draai: tezcaros-welkom --opnieuw"
+	fi
+	setup_vscodium
+	setup_backup
+
+	info "Klaar. Controleer de beveiliging met: tz check"
+	mkdir -p "$(dirname "$MARKER")" && touch "$MARKER"
+}
+
+main "$@"

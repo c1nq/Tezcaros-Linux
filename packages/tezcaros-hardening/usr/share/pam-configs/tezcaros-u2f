@@ -1,0 +1,6 @@
+Name: Tezcaros FIDO2 tweede factor (pam_u2f)
+Default: yes
+Priority: 0
+Auth-Type: Additional
+Auth:
+	required	pam_u2f.so nouserok cue authfile=/etc/tezcaros/u2f_mappings

@@ -1,0 +1,12 @@
+Package: tezcaros-base
+Version: @VERSION@
+Architecture: all
+Maintainer: Sem <267395323+c1nq@users.noreply.github.com>
+Section: metapackages
+Priority: optional
+Depends: bash, sudo, systemd, mokutil, cryptsetup, jq, curl, ca-certificates, fwupd, kdialog, policykit-1 | polkitd
+Recommends: tezcaros-hardening
+Description: Tezcaros Linux basis: tz commando, branding en first boot setup
+ Bevat het tz commando voor updates, status en beveiligingscontrole,
+ de Tezcaros os-release, het logo, het Plymouth thema en de first boot
+ setup die na de eerste login start.

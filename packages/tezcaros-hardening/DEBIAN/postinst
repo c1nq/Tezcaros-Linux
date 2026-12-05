@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+	install -d -m 0755 /etc/tezcaros/nftables.d
+	[ -e /etc/tezcaros/u2f_mappings ] || install -m 0644 /dev/null /etc/tezcaros/u2f_mappings
+
+	pam-auth-update --package
+
+	for unit in nftables.service apparmor.service systemd-resolved.service unattended-upgrades.service; do
+		deb-systemd-helper enable "$unit" >/dev/null || true
+	done
+
+	# Alleen op een draaiend systeem, niet tijdens het bouwen in een chroot
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload || true
+		sysctl --system >/dev/null || true
+		systemctl restart nftables.service systemd-resolved.service || true
+	fi
+
+	if [ -x /usr/sbin/update-grub ] && [ -e /boot/grub/grub.cfg ]; then
+		update-grub || true
+	fi
+fi
+
+exit 0

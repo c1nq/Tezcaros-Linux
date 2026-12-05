@@ -1,0 +1,11 @@
+PRETTY_NAME="Tezcaros Linux 0.1 (gebaseerd op Debian 13 trixie)"
+NAME="Tezcaros Linux"
+VERSION_ID="0.1"
+VERSION="0.1 (trixie)"
+VERSION_CODENAME=trixie
+ID=tezcaros
+ID_LIKE=debian
+HOME_URL="https://github.com/c1nq/tezcaros-linux"
+SUPPORT_URL="https://github.com/c1nq/tezcaros-linux/issues"
+BUG_REPORT_URL="https://github.com/c1nq/tezcaros-linux/issues"
+LOGO=tezcaros

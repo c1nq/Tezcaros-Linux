@@ -1,0 +1,330 @@
+#!/usr/bin/env bash
+#
+# tz - Tezcaros Linux beheer: updates, status en snelle beveiligingscontrole.
+#
+# Gebruik: tz <commando> [opties]. Zie tz help.
+
+set -o errexit
+set -o nounset
+set -o pipefail
+
+readonly TZ_VERSION="@VERSION@"
+readonly KALI_IMAGE="docker.io/kalilinux/kali-rolling:latest"
+readonly KALI_NAME="tz-kali"
+readonly BACKUP_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/tezcaros/backup.env"
+
+PLAIN=0
+FAILS=0
+WARNS=0
+
+usage() {
+	cat <<USAGE
+tz ${TZ_VERSION} - Tezcaros Linux beheer
+
+Gebruik: tz <commando> [opties]
+
+  update              Systeem, Flatpaks en firmware info bijwerken
+  status              Overzicht van versie, versleuteling, firewall en updates
+  check [--plain]     Snelle beveiligingscontrole (exit 1 bij een FAIL)
+  dns status|portal|strict
+                      DNS over TLS status, tijdelijk uit voor captive portal, of weer strikt
+  pentest create|enter|rm
+                      Kali container voor pentest tools (los van je home map)
+  backup init|run|list
+                      Versleutelde back-up van je home map met restic
+  audit               Lynis audit draaien en rapport opslaan in je home map
+  version             Versie tonen
+  help                Deze hulp tonen
+USAGE
+}
+
+die() { printf 'tz: %s\n' "$*" >&2; exit 1; }
+
+need() {
+	local cmd
+	for cmd in "$@"; do
+		command -v "$cmd" >/dev/null 2>&1 || die "commando '$cmd' ontbreekt"
+	done
+}
+
+as_root() {
+	if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi
+}
+
+color() {
+	# color <kleurcode> <tekst>
+	if [[ $PLAIN -eq 1 || ! -t 1 ]]; then printf '%s' "$2"; else printf '\033[%sm%s\033[0m' "$1" "$2"; fi
+}
+
+result() {
+	# result PASS|WARN|FAIL <omschrijving>
+	local state=$1; shift
+	case $state in
+		PASS) printf '[%s] %s\n' "$(color 32 PASS)" "$*" ;;
+		WARN) printf '[%s] %s\n' "$(color 33 WARN)" "$*"; WARNS=$((WARNS + 1)) ;;
+		FAIL) printf '[%s] %s\n' "$(color 31 FAIL)" "$*"; FAILS=$((FAILS + 1)) ;;
+	esac
+}
+
+is_live() { grep -qw 'boot=live' /proc/cmdline; }
+
+cmd_update() {
+	need apt-get
+	as_root apt-get update
+	as_root apt-get full-upgrade
+	if command -v flatpak >/dev/null; then
+		flatpak update --assumeyes || true
+	fi
+	if command -v fwupdmgr >/dev/null; then
+		echo "Firmware updates (installeren met: fwupdmgr update):"
+		fwupdmgr get-updates 2>/dev/null || true
+	fi
+	if command -v needrestart >/dev/null; then
+		as_root needrestart -r l || true
+	fi
+}
+
+secure_boot_state() {
+	if [[ ! -d /sys/firmware/efi ]]; then echo "legacy BIOS"; return; fi
+	if command -v mokutil >/dev/null; then
+		mokutil --sb-state 2>/dev/null | head -n1 || echo "onbekend"
+	else
+		echo "onbekend (mokutil ontbreekt)"
+	fi
+}
+
+root_encrypted() {
+	# Waar als het rootbestandssysteem op een dm-crypt apparaat staat
+	local src
+	src=$(findmnt -no SOURCE / 2>/dev/null) || return 1
+	lsblk -s -no TYPE "$src" 2>/dev/null | grep -qx crypt
+}
+
+cmd_status() {
+	local pretty upgradable
+	# shellcheck source=/dev/null
+	pretty=$(. /etc/os-release && echo "${PRETTY_NAME}")
+	upgradable=$(apt list --upgradable 2>/dev/null | grep -c upgradable || true)
+	printf '%-22s %s\n' "Systeem" "$pretty"
+	printf '%-22s %s\n' "Kernel" "$(uname -r)"
+	printf '%-22s %s\n' "Uptime" "$(uptime -p)"
+	printf '%-22s %s\n' "Secure Boot" "$(secure_boot_state)"
+	if is_live; then
+		printf '%-22s %s\n' "Schijfversleuteling" "live sessie"
+	elif root_encrypted; then
+		printf '%-22s %s\n' "Schijfversleuteling" "aan (LUKS)"
+	else
+		printf '%-22s %s\n' "Schijfversleuteling" "UIT"
+	fi
+	printf '%-22s %s\n' "Firewall" "$(systemctl is-active nftables.service 2>/dev/null || true)"
+	printf '%-22s %s\n' "AppArmor" "$(aa-enabled 2>/dev/null || echo onbekend)"
+	printf '%-22s %s\n' "DNS over TLS" "$(dot_mode)"
+	printf '%-22s %s\n' "Auto updates" "$(systemctl is-enabled apt-daily-upgrade.timer 2>/dev/null || true)"
+	printf '%-22s %s\n' "Wachtende updates" "$upgradable"
+}
+
+dot_mode() {
+	resolvectl status 2>/dev/null | awk -F': ' '/DNSOverTLS/ {print $2; exit}' | sed 's/^ *//' || true
+}
+
+cmd_check() {
+	[[ ${1:-} == "--plain" ]] && PLAIN=1
+
+	echo "Tezcaros beveiligingscontrole"
+
+	if is_live; then
+		result WARN "live sessie: schijfversleuteling niet van toepassing"
+	elif root_encrypted; then
+		result PASS "rootbestandssysteem is versleuteld"
+	else
+		result FAIL "rootbestandssysteem is NIET versleuteld"
+	fi
+
+	# Een LUKS sleutelbestand in de initramfs op een onversleutelde /boot geeft je schijf weg
+	local initrd
+	initrd=$(find /boot -maxdepth 1 -name 'initrd.img-*' -readable 2>/dev/null | sort | tail -n1)
+	if [[ -n $initrd ]] && command -v lsinitramfs >/dev/null; then
+		if lsinitramfs "$initrd" 2>/dev/null | grep -Eq '(crypto_keyfile|cryptroot/keyfiles)'; then
+			if lsblk -s -no TYPE "$(findmnt -no SOURCE /boot 2>/dev/null || echo /)" 2>/dev/null | grep -qx crypt; then
+				result PASS "LUKS sleutelbestand in initramfs, maar /boot is versleuteld"
+			else
+				result FAIL "LUKS sleutelbestand in initramfs op onversleutelde /boot"
+			fi
+		fi
+	fi
+
+	case $(secure_boot_state) in
+		*enabled*) result PASS "Secure Boot staat aan" ;;
+		*) result WARN "Secure Boot staat uit of is niet beschikbaar" ;;
+	esac
+
+	if ! systemctl is-active --quiet nftables.service; then
+		result FAIL "firewall (nftables) is niet actief"
+	elif [[ $EUID -eq 0 ]] && ! nft list table inet tezcaros >/dev/null 2>&1; then
+		result FAIL "nftables draait maar de Tezcaros regels zijn niet geladen"
+	else
+		result PASS "firewall (nftables) is actief"
+	fi
+
+	if [[ $(aa-enabled 2>/dev/null) == "Yes" ]]; then
+		result PASS "AppArmor is ingeschakeld"
+	else
+		result FAIL "AppArmor is niet ingeschakeld"
+	fi
+
+	case $(dot_mode) in
+		yes) result PASS "DNS over TLS strikt" ;;
+		opportunistic) result WARN "DNS over TLS opportunistisch (tz dns strict)" ;;
+		*) result FAIL "DNS over TLS staat uit" ;;
+	esac
+
+	if systemctl is-enabled --quiet apt-daily-upgrade.timer 2>/dev/null; then
+		result PASS "automatische beveiligingsupdates staan aan"
+	else
+		result FAIL "automatische beveiligingsupdates staan uit"
+	fi
+
+	local listening
+	listening=$(ss -Htuln 2>/dev/null | awk '{print $5}' | grep -Ev '^(127\.|\[::1\]|::1)' | grep -Ev '%lo:' || true)
+	if [[ -z $listening ]]; then
+		result PASS "geen diensten die op het netwerk luisteren"
+	else
+		result WARN "luisterende poorten: $(echo "$listening" | tr '\n' ' ')"
+	fi
+
+	local sysctl_bad=0 kv key want got
+	for kv in kernel.kptr_restrict=2 kernel.dmesg_restrict=1 kernel.yama.ptrace_scope=1 \
+	          fs.protected_symlinks=1 net.ipv4.conf.all.accept_redirects=0; do
+		key=${kv%%=*}; want=${kv#*=}
+		got=$(sysctl -n "$key" 2>/dev/null || echo "?")
+		[[ $got == "$want" ]] || { sysctl_bad=1; result FAIL "sysctl $key is $got, verwacht $want"; }
+	done
+	[[ $sysctl_bad -eq 0 ]] && result PASS "kernel sysctl hardening actief"
+
+	if grep -qw 'init_on_free=1' /proc/cmdline; then
+		result PASS "kernel bootparameters voor hardening actief"
+	else
+		result WARN "hardening bootparameters ontbreken in /proc/cmdline"
+	fi
+
+	if [[ -s /etc/tezcaros/u2f_mappings ]]; then
+		result PASS "FIDO2 tweede factor ingesteld"
+	else
+		result WARN "geen FIDO2 sleutel gekoppeld (start tezcaros-welkom)"
+	fi
+
+	local upg
+	upg=$(apt list --upgradable 2>/dev/null | grep -c upgradable || true)
+	if [[ $upg -eq 0 ]]; then result PASS "systeem is up to date"; else result WARN "$upg updates wachten (tz update)"; fi
+
+	echo "Resultaat: $FAILS FAIL, $WARNS WARN"
+	[[ $FAILS -eq 0 ]]
+}
+
+cmd_dns() {
+	local dropin=/run/systemd/resolved.conf.d/90-tz-portal.conf
+	case ${1:-status} in
+		status) echo "DNS over TLS: $(dot_mode)"; resolvectl dns 2>/dev/null || true ;;
+		portal)
+			as_root install -d /run/systemd/resolved.conf.d
+			printf '[Resolve]\nDNSOverTLS=opportunistic\n' | as_root tee "$dropin" >/dev/null
+			as_root systemctl restart systemd-resolved.service
+			echo "DNS over TLS tijdelijk opportunistisch tot reboot of 'tz dns strict'. Log nu in op het portal."
+			;;
+		strict)
+			as_root rm -f "$dropin"
+			as_root systemctl restart systemd-resolved.service
+			echo "DNS over TLS weer strikt."
+			;;
+		*) die "gebruik: tz dns status|portal|strict" ;;
+	esac
+}
+
+cmd_pentest() {
+	need podman distrobox
+	local home="${XDG_DATA_HOME:-$HOME/.local/share}/tezcaros/kali-home"
+	case ${1:-enter} in
+		create)
+			mkdir -p "$home"
+			distrobox create --yes --name "$KALI_NAME" --image "$KALI_IMAGE" --home "$home"
+			cat <<MSG
+Container $KALI_NAME is klaar. Eigen home map: $home
+Tools installeren (in de container):
+  sudo apt update && sudo apt install kali-linux-headless metasploit-framework ghidra burpsuite
+Let op: distrobox deelt je netwerk, display en apparaten met de host. Voor malware
+analyse of onbekende samples gebruik je een VM, geen container.
+MSG
+			;;
+		enter) distrobox enter "$KALI_NAME" ;;
+		rm) distrobox rm --force "$KALI_NAME" ;;
+		*) die "gebruik: tz pentest create|enter|rm" ;;
+	esac
+}
+
+load_backup_env() {
+	set -a
+	# shellcheck source=/dev/null
+	. "$BACKUP_ENV"
+	set +a
+}
+
+cmd_backup() {
+	need restic
+	case ${1:-run} in
+		init)
+			mkdir -p "$(dirname "$BACKUP_ENV")"
+			if [[ ! -f $BACKUP_ENV ]]; then
+				umask 077
+				cat > "$BACKUP_ENV" <<CONF
+# restic instellingen voor tz backup. Repository kan een pad of bijvoorbeeld sftp:host:/pad zijn.
+RESTIC_REPOSITORY=/media/\$USER/backup/tezcaros
+RESTIC_PASSWORD_FILE=\$HOME/.config/tezcaros/backup.pass
+CONF
+				echo "Pas $BACKUP_ENV aan en zet een sterk wachtwoord in het RESTIC_PASSWORD_FILE. Draai daarna opnieuw: tz backup init"
+				return 0
+			fi
+			load_backup_env
+			restic init
+			;;
+		run|list)
+			[[ -f $BACKUP_ENV ]] || die "nog geen back-up ingesteld, draai: tz backup init"
+			load_backup_env
+			if [[ $1 == run ]]; then
+				restic backup "$HOME" --exclude-caches --exclude "$HOME/.cache" \
+					--exclude "$HOME/.local/share/containers" --exclude "$HOME/.local/share/Trash"
+				restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+			else
+				restic snapshots
+			fi
+			;;
+		*) die "gebruik: tz backup init|run|list" ;;
+	esac
+}
+
+cmd_audit() {
+	need lynis
+	local out
+	out="$HOME/tezcaros-lynis-$(date +%Y%m%d-%H%M).txt"
+	as_root lynis audit system --quick --no-colors | tee "$out"
+	grep -o 'Hardening index : [0-9]*' "$out" || true
+	echo "Rapport opgeslagen: $out"
+}
+
+main() {
+	local cmd=${1:-help}
+	[[ $# -gt 0 ]] && shift
+	case $cmd in
+		update) cmd_update "$@" ;;
+		status) cmd_status "$@" ;;
+		check) cmd_check "$@" ;;
+		dns) cmd_dns "$@" ;;
+		pentest) cmd_pentest "$@" ;;
+		backup) cmd_backup "$@" ;;
+		audit) cmd_audit "$@" ;;
+		version|--version|-V) echo "tz ${TZ_VERSION}" ;;
+		help|--help|-h) usage ;;
+		*) usage >&2; exit 2 ;;
+	esac
+}
+
+main "$@"

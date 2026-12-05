@@ -1,0 +1,21 @@
+#!/bin/sh
+# Calamares van Debian omzetten naar Tezcaros branding en de juiste EFI map.
+set -e
+
+S=/etc/calamares/settings.conf
+if [ -f "$S" ]; then
+	sed -i 's/^branding:.*/branding: tezcaros/' "$S"
+	grep -q '^branding: tezcaros' "$S"
+else
+	echo "W: $S ontbreekt, controleer calamares-settings-debian" >&2
+fi
+
+# De gesigneerde GRUB van Debian zoekt zijn config in /EFI/debian (Secure Boot)
+B=/etc/calamares/modules/bootloader.conf
+if [ -f "$B" ]; then
+	if grep -q '^efiBootloaderId:' "$B"; then
+		sed -i 's/^efiBootloaderId:.*/efiBootloaderId: "debian"/' "$B"
+	else
+		printf '\nefiBootloaderId: "debian"\n' >> "$B"
+	fi
+fi
