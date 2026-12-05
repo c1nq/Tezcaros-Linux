@@ -32,8 +32,10 @@ main() {
 		IFS='|' read -ra alts <<<"$pkg"
 		for alt in "${alts[@]}"; do
 			alt=$(echo "$alt" | xargs)
-			if apt-cache show "$alt" >/dev/null 2>&1 || apt-cache showpkg "$alt" 2>/dev/null | grep -q '^Reverse Provides:' && \
-			   [[ -n $(apt-cache showpkg "$alt" 2>/dev/null | sed -n '/^Reverse Provides:/,$p' | tail -n +2) ]]; then
+			# Echt pakket, of een virtueel pakket dat door een ander pakket wordt geleverd
+			if apt-cache show "$alt" >/dev/null 2>&1; then
+				ok=1
+			elif [[ -n $(apt-cache showpkg "$alt" 2>/dev/null | sed -n '/^Reverse Provides:/,$p' | tail -n +2) ]]; then
 				ok=1
 			fi
 		done
