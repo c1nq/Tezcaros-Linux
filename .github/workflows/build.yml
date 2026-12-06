@@ -66,7 +66,7 @@ jobs:
       - name: Check the installer packages in the ISO manifest
         run: |
           for p in grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr; do
-            grep -qP "^$p\t" out/tezcaros-amd64.packages || { echo "missing $p in the ISO"; exit 1; }
+            grep -qP "^$p(:amd64)?\t" out/tezcaros-amd64.packages || { echo "missing $p in the ISO"; exit 1; }
           done
       - name: Enable KVM
         run: |
