@@ -1,4 +1,4 @@
-# Eigen metapakketten, gebouwd door scripts/build-packages.sh
+# Our own metapackages, built by scripts/build-packages.sh
 tezcaros-base
 tezcaros-hardening
 tezcaros-desktop

@@ -11,7 +11,7 @@ if [ "$1" = "configure" ]; then
 		deb-systemd-helper enable "$unit" >/dev/null || true
 	done
 
-	# Alleen op een draaiend systeem, niet tijdens het bouwen in een chroot
+	# Only on a running system, not while building in a chroot
 	if [ -d /run/systemd/system ]; then
 		systemctl daemon-reload || true
 		sysctl --system >/dev/null || true

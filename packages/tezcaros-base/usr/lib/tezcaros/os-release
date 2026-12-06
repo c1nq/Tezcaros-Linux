@@ -1,4 +1,4 @@
-PRETTY_NAME="Tezcaros Linux 0.1 (gebaseerd op Debian 13 trixie)"
+PRETTY_NAME="Tezcaros Linux 0.1 (based on Debian 13 trixie)"
 NAME="Tezcaros Linux"
 VERSION_ID="0.1"
 VERSION="0.1 (trixie)"

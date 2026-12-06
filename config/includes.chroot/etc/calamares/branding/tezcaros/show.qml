@@ -20,7 +20,7 @@ Presentation {
         Text {
             anchors.top: logo1.bottom; anchors.topMargin: 24; anchors.horizontalCenter: parent.horizontalCenter
             color: "#E6E8F0"; font.pixelSize: 22
-            text: "Tezcaros Linux wordt geinstalleerd."
+            text: "Installing Tezcaros Linux."
         }
     }
     Slide {
@@ -28,7 +28,7 @@ Presentation {
         Text {
             anchors.centerIn: parent; width: parent.width * 0.8; wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter; color: "#E6E8F0"; font.pixelSize: 20
-            text: "Je schijf wordt versleuteld met LUKS2. Zonder je wachtwoord kan niemand je bestanden lezen, ook niet als je laptop gestolen wordt."
+            text: "Your disk is encrypted with LUKS2. Without your passphrase nobody can read your files, not even when your laptop gets stolen."
         }
     }
     Slide {
@@ -36,7 +36,7 @@ Presentation {
         Text {
             anchors.centerIn: parent; width: parent.width * 0.8; wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter; color: "#E6E8F0"; font.pixelSize: 20
-            text: "Na de eerste login start de welkom setup voor je FIDO2 sleutel, VSCodium en back-ups. Daarna: tz check"
+            text: "After the first login the welcome setup helps you with your FIDO2 key, VSCodium and backups. Then run: tz check"
         }
     }
 

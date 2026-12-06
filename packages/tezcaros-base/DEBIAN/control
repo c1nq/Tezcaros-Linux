@@ -6,7 +6,8 @@ Section: metapackages
 Priority: optional
 Depends: bash, sudo, systemd, mokutil, cryptsetup, jq, curl, ca-certificates, fwupd, kdialog, policykit-1 | polkitd
 Recommends: tezcaros-hardening
-Description: Tezcaros Linux basis: tz commando, branding en first boot setup
- Bevat het tz commando voor updates, status en beveiligingscontrole,
- de Tezcaros os-release, het logo, het Plymouth thema en de first boot
- setup die na de eerste login start.
+Description: Tezcaros Linux base: tz command, branding and first boot setup
+ Contains the tz command for updates, status and security checks, the
+ Tezcaros os-release, the logo, the Plymouth theme, the first boot setup
+ that starts after the first login, and the EFI fallback helper used by
+ the installer.

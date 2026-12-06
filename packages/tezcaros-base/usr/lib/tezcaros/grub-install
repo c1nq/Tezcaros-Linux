@@ -1,0 +1,34 @@
+#!/bin/sh
+#
+# grub-install wrapper for the Calamares bootloader module.
+# /etc/calamares/modules/bootloader.conf points grubInstall here (see
+# config/hooks/normal/9000-tezcaros-calamares.hook.chroot). Calamares calls it
+# inside the target with the normal grub-install arguments, for example:
+#   --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian --force
+#
+# For EFI it adds --force-extra-removable, so Debian's grub-install also fills
+# the removable path EFI/BOOT, and then runs efi-fallback, which makes sure
+# EFI/BOOT/BOOTX64.EFI is shim and that there is a boot entry for shim.
+
+set -eu
+
+target=""
+efi_dir=""
+bootloader_id="debian"
+for arg in "$@"; do
+	case $arg in
+		--target=*) target=${arg#--target=} ;;
+		--efi-directory=*) efi_dir=${arg#--efi-directory=} ;;
+		--bootloader-id=*) bootloader_id=${arg#--bootloader-id=} ;;
+	esac
+done
+
+case $target in
+	*-efi)
+		/usr/sbin/grub-install --force-extra-removable "$@"
+		exec /usr/lib/tezcaros/efi-fallback "${efi_dir:-/boot/efi}" "$bootloader_id"
+		;;
+	*)
+		exec /usr/sbin/grub-install "$@"
+		;;
+esac

@@ -1,4 +1,4 @@
-# Alleen nodig op de live ISO en voor de installer
+# Only needed on the live ISO and for the installer
 live-boot
 live-config
 live-config-systemd

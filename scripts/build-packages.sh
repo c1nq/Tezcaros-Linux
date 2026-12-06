@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# build-packages.sh - bouwt de Tezcaros metapakketten (.deb) uit packages/.
+# build-packages.sh - builds the Tezcaros metapackages (.deb) from packages/.
 #
-# Gebruik: scripts/build-packages.sh [uitvoermap]
-# Standaard uitvoer: config/packages.chroot (daar haalt live-build ze op).
+# Usage: scripts/build-packages.sh [output_dir]
+# Default output: config/packages.chroot (live-build picks them up there).
 
 set -o errexit
 set -o nounset
@@ -12,7 +12,7 @@ set -o pipefail
 WORK=""
 
 usage() {
-	echo "Gebruik: $0 [uitvoermap]"
+	echo "Usage: $0 [output_dir]"
 }
 
 main() {
@@ -25,7 +25,7 @@ main() {
 	: "${SOURCE_DATE_EPOCH:=$(git -C "$root" log -1 --format=%ct 2>/dev/null || date +%s)}"
 	export SOURCE_DATE_EPOCH
 
-	command -v dpkg-deb >/dev/null || { echo "dpkg-deb ontbreekt" >&2; exit 1; }
+	command -v dpkg-deb >/dev/null || { echo "dpkg-deb not found" >&2; exit 1; }
 	mkdir -p "$out"
 	WORK=$(mktemp -d)
 	trap 'rm -rf "$WORK"' EXIT
@@ -35,17 +35,17 @@ main() {
 		name=$(basename "$pkg")
 		cp -a "$pkg" "$work/$name"
 
-		# Versie invullen
+		# Fill in the version
 		grep -rlZ '@VERSION@' "$work/$name" | xargs -0 -r sed -i "s/@VERSION@/${version}/g"
 
-		# Alles onder /etc is een conffile
+		# Everything under /etc is a conffile
 		if [[ -d $work/$name/etc ]]; then
 			(cd "$work/$name" && find etc -type f ! -name '.keep' | sort | sed 's|^|/|') > "$work/$name/DEBIAN/conffiles"
 			[[ -s $work/$name/DEBIAN/conffiles ]] || rm -f "$work/$name/DEBIAN/conffiles"
 		fi
 		find "$work/$name" -name '.keep' -delete
 
-		# Vaste rechten en tijdstempels voor reproduceerbaarheid
+		# Fixed permissions and timestamps for reproducibility
 		find "$work/$name" -type d -exec chmod 0755 {} +
 		find "$work/$name" -type f ! -path '*/DEBIAN/*' -exec chmod 0644 {} +
 		find "$work/$name/usr/bin" "$work/$name/usr/lib/tezcaros" -type f -exec chmod 0755 {} + 2>/dev/null || true
@@ -56,7 +56,7 @@ main() {
 		find "$work/$name" -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
 
 		dpkg-deb --root-owner-group -Zxz --build "$work/$name" "$out/${name}_${version}_all.deb" >/dev/null
-		echo "gebouwd: $out/${name}_${version}_all.deb"
+		echo "built: $out/${name}_${version}_all.deb"
 	done
 }
 

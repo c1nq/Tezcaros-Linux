@@ -1,4 +1,4 @@
-// Tezcaros: alleen beveiligingsupdates automatisch installeren
+// Tezcaros: install only security updates automatically
 Unattended-Upgrade::Origins-Pattern {
 	"origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
 };

@@ -1,4 +1,4 @@
-# Tezcaros Plymouth thema: logo dat zacht pulseert, plus wachtwoordprompt voor LUKS.
+# Tezcaros Plymouth theme: softly pulsing logo plus a LUKS password prompt.
 
 Window.SetBackgroundTopColor(0.055, 0.063, 0.094);
 Window.SetBackgroundBottomColor(0.027, 0.031, 0.047);
@@ -17,12 +17,12 @@ fun refresh_callback() {
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
-# Wachtwoordprompt
+# Password prompt
 prompt.sprite = Sprite();
 bullets.sprite = Sprite();
 
 fun display_password_callback(prompt_text, bullet_count) {
-    text = "Schijf ontgrendelen";
+    text = "Unlock disk";
     if (prompt_text) text = prompt_text;
     prompt.image = Image.Text(text, 0.85, 0.88, 0.95);
     prompt.sprite.SetImage(prompt.image);
@@ -45,7 +45,7 @@ fun display_normal_callback() {
 }
 Plymouth.SetDisplayNormalFunction(display_normal_callback);
 
-# Meldingen onderin
+# Messages at the bottom
 message.sprite = Sprite();
 fun message_callback(text) {
     message.image = Image.Text(text, 0.6, 0.62, 0.7);

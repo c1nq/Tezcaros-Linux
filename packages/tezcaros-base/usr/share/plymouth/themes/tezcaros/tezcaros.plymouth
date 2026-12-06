@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=Tezcaros
-Description=Tezcaros Linux opstartscherm met logo en LUKS wachtwoordprompt
+Description=Tezcaros Linux boot screen with logo and LUKS password prompt
 ModuleName=script
 
 [script]

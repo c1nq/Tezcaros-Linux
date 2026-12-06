@@ -1,5 +1,5 @@
 #!/bin/sh
-# Schrijft de staat van het systeem naar de seriele console voor de QEMU boottest in CI.
+# Writes the state of the system to the serial console for the QEMU boot test in CI.
 echo "TEZCAROS-CI-BEGIN"
 # shellcheck source=/dev/null
 . /etc/os-release && echo "os: $PRETTY_NAME"
@@ -12,13 +12,19 @@ echo "os-release files:"
 ls -l /etc/os-release /usr/lib/os-release /usr/lib/os-release.debian /usr/lib/tezcaros/os-release 2>&1
 dpkg-divert --list 2>/dev/null | grep os-release
 echo "apparmor.service: $(systemctl show -p ActiveState,SubState,Result,ConditionResult apparmor.service | tr '\n' ' ')"
-echo "apparmor profiles: $(aa-status --profiled 2>/dev/null) geladen, $(aa-status --enforced 2>/dev/null) enforce"
+echo "apparmor profiles: $(aa-status --profiled 2>/dev/null) loaded, $(aa-status --enforced 2>/dev/null) enforce"
 echo "resolvectl:"
 resolvectl status 2>&1 | head -6
 echo "failed units:"
 systemctl --failed --no-legend --plain 2>/dev/null
 nft list table inet tezcaros >/dev/null 2>&1 && echo "nft tezcaros table: loaded" || echo "nft tezcaros table: MISSING"
 echo "apparmor: $(aa-enabled 2>/dev/null)"
+# Packages the Calamares bootloader step needs offline
+# shellcheck disable=SC2016
+for p in grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr; do
+	echo "installer package $p: $(dpkg-query -W -f='${db:Status-Abbrev}' "$p" 2>/dev/null | tr -d ' ')"
+done
+echo "resolv.conf: $(readlink /etc/resolv.conf || echo 'not a link')"
 tz check --plain || true
 if command -v lynis >/dev/null 2>&1; then
 	lynis audit system --quick --no-colors --quiet >/dev/null 2>&1 || true

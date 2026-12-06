@@ -1,5 +1,5 @@
 #!/bin/sh
-# Diensten die niet op een desktop horen uitzetten, Tezcaros diensten aanzetten.
+# Disable services that do not belong on a desktop, enable the Tezcaros ones.
 set -e
 for unit in ssh.service avahi-daemon.service avahi-daemon.socket cups-browsed.service; do
 	systemctl disable "$unit" 2>/dev/null || true

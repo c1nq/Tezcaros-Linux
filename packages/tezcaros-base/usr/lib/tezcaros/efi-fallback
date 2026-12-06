@@ -1,0 +1,77 @@
+#!/bin/sh
+#
+# efi-fallback - put shim on the EFI fallback path and check the boot entry.
+#
+# Usage: efi-fallback [efi_directory] [bootloader_id]
+#        defaults: /boot/efi debian
+#
+# Firmware that boots EFI/BOOT/BOOTX64.EFI (no boot entry, a reset NVRAM, many
+# VMs) only trusts shim when Secure Boot is on. Debian's signed GRUB there is
+# refused with "Access Denied". This script:
+#   1. copies shimx64.efi, grubx64.efi, mmx64.efi and grub.cfg from
+#      EFI/<bootloader_id> to EFI/BOOT, with shim as BOOTX64.EFI
+#   2. checks that BOOTX64.EFI is byte for byte the signed shim
+#   3. sets grub2/force_efi_extra_removable so GRUB updates keep EFI/BOOT current
+#   4. creates a boot entry for shim if there is none
+# Runs during installation (from the grub-install wrapper) and can be run again
+# by hand as root to repair a system.
+
+set -eu
+
+efi=${1:-/boot/efi}
+id=${2:-debian}
+src="$efi/EFI/$id"
+boot="$efi/EFI/BOOT"
+signed_shim=/usr/lib/shim/shimx64.efi.signed
+
+log() { echo "efi-fallback: $*"; }
+die() { echo "efi-fallback: ERROR: $*" >&2; exit 1; }
+
+[ -f "$src/shimx64.efi" ] || die "$src/shimx64.efi not found (is shim-signed installed?)"
+[ -f "$src/grubx64.efi" ] || die "$src/grubx64.efi not found"
+
+mkdir -p "$boot"
+cp "$src/shimx64.efi" "$boot/BOOTX64.EFI"
+for f in grubx64.efi mmx64.efi grub.cfg; do
+	if [ -f "$src/$f" ]; then
+		cp "$src/$f" "$boot/$f"
+	fi
+done
+sync
+
+cmp -s "$src/shimx64.efi" "$boot/BOOTX64.EFI" || die "BOOTX64.EFI differs from $src/shimx64.efi"
+if [ -f "$signed_shim" ]; then
+	cmp -s "$signed_shim" "$boot/BOOTX64.EFI" || die "BOOTX64.EFI differs from $signed_shim"
+fi
+log "EFI/BOOT/BOOTX64.EFI is shim ($(sha256sum "$boot/BOOTX64.EFI" | cut -c1-16)...)"
+
+# Let Debian's grub-efi-amd64 postinst update EFI/BOOT on every GRUB update too
+if command -v debconf-set-selections >/dev/null 2>&1; then
+	echo "grub-efi-amd64 grub2/force_efi_extra_removable boolean true" | debconf-set-selections || \
+		log "warning: could not set grub2/force_efi_extra_removable"
+fi
+
+# Boot entry for shim. Without one the firmware falls back to EFI/BOOT, which
+# works now, but a proper entry is what Debian expects.
+if [ ! -d /sys/firmware/efi ] || ! command -v efibootmgr >/dev/null 2>&1; then
+	log "no EFI runtime or efibootmgr, skipping boot entry"
+	exit 0
+fi
+if [ -z "$(ls -A /sys/firmware/efi/efivars 2>/dev/null)" ]; then
+	mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
+fi
+pattern=$(printf '\\EFI\\%s\\shimx64.efi' "$id")
+if efibootmgr -v 2>/dev/null | grep -Fqi "$pattern"; then
+	log "boot entry for $pattern exists"
+	exit 0
+fi
+dev=$(findmnt -no SOURCE "$efi" 2>/dev/null || true)
+disk=$(lsblk -no PKNAME "$dev" 2>/dev/null | head -n1 || true)
+part=$(cat "/sys/class/block/$(basename "$dev")/partition" 2>/dev/null || true)
+if [ -n "$dev" ] && [ -n "$disk" ] && [ -n "$part" ] && \
+	efibootmgr -q -c -d "/dev/$disk" -p "$part" -L "Tezcaros Linux" -l "$pattern"; then
+	log "created boot entry for $pattern on /dev/$disk partition $part"
+else
+	log "warning: could not create a boot entry, the firmware will use EFI/BOOT/BOOTX64.EFI"
+fi
+exit 0

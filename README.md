@@ -1,46 +1,46 @@
 # Tezcaros Linux
 
-Tezcaros is mijn eigen Linux distro voor dagelijks gebruik, gebaseerd op Debian 13 (trixie). Het doel is een strak afgewerkt systeem met KDE Plasma, alles wat je nodig hebt om te programmeren, en een sterke beveiliging die standaard al aan staat. Pentest tools zitten in een apart pakket en draaien in een container, niet op de host.
+Tezcaros is a Linux distribution for daily use, based on Debian 13 (trixie). The goal is a polished system with KDE Plasma, everything you need to write code, and strong security that is on by default. Pentest tools live in a separate package and run in a container, not on the host.
 
-De ISO wordt helemaal uit deze repo gebouwd met live-build, dus iedereen kan hem zelf opnieuw bouwen en controleren.
+The ISO is built entirely from this repository with live-build, so anyone can rebuild and verify it.
 
-## Wat zit erin
+## What is included
 
-De desktop is KDE Plasma 6 op Wayland met een eigen donker thema, logo, wallpaper en opstartscherm. Verder Firefox ESR, LibreOffice, Dolphin, mpv, Elisa en KeePassXC. Voor programmeren zitten gcc, clang, Python, Rust, Go, Node.js, rootless Podman, distrobox en QEMU erin. De terminal heeft zsh, tmux, starship, ripgrep, fd, bat, eza, fzf, neovim, git, lazygit en btop. VSCodium installeer je als Flatpak via de welkom setup.
+The desktop is KDE Plasma 6 on Wayland with its own dark theme, logo, wallpaper and boot screen. Also Firefox ESR, LibreOffice, Dolphin, mpv, Elisa and KeePassXC. For development there is gcc, clang, Python, Rust, Go, Node.js, rootless Podman, distrobox and QEMU. The terminal has zsh, tmux, starship, ripgrep, fd, bat, eza, fzf, neovim, git, lazygit and btop. VSCodium is installed as a Flatpak through the welcome setup.
 
-De installer is Calamares. Volledige schijfversleuteling (LUKS2) staat standaard aangevinkt.
+The installer is Calamares. Full disk encryption (LUKS2) is checked by default, and the installation works offline. The installed system boots with Secure Boot on, also on firmware that only uses the EFI fallback path.
 
-## Beveiliging
+## Security
 
-Wat er aan staat en waarom staat in [docs/dreigingsmodel.md](docs/dreigingsmodel.md). Kort gezegd: versleutelde schijf, Secure Boot via de gesigneerde shim en kernel van Debian, firewall die inkomend alles blokkeert, AppArmor, kernel en sysctl hardening, automatische beveiligingsupdates, DNS over TLS, MAC randomisatie, FIDO2 als tweede factor voor inloggen, sudo en SSH, en versleutelde back-ups met restic.
+What is enabled and why is in [docs/threat-model.md](docs/threat-model.md). In short: an encrypted disk, Secure Boot through Debian's signed shim and kernel, a firewall that blocks all incoming traffic, AppArmor, kernel and sysctl hardening, automatic security updates, DNS over TLS, MAC randomization, FIDO2 as a second factor for login, sudo and SSH, and encrypted backups with restic.
 
-## Pakketten
+## Packages
 
-| Pakket | Wat het doet |
+| Package | What it does |
 | --- | --- |
-| tezcaros-base | tz commando, branding, Plymouth thema, welkom setup |
-| tezcaros-hardening | firewall, sysctl, modules, DNS over TLS, MAC randomisatie, updates, pam_u2f |
-| tezcaros-desktop | KDE Plasma en de standaard programma's |
-| tezcaros-dev | compilers, talen, containers, QEMU en terminal tools |
-| tezcaros-pentest | optioneel, niet op de ISO: Debian pentest tools en een Kali container |
+| tezcaros-base | tz command, branding, Plymouth theme, welcome setup, EFI fallback helper |
+| tezcaros-hardening | firewall, sysctl, modules, DNS over TLS, MAC randomization, updates, pam_u2f |
+| tezcaros-desktop | KDE Plasma and the default applications |
+| tezcaros-dev | compilers, languages, containers, QEMU and terminal tools |
+| tezcaros-pentest | optional, not on the ISO: Debian pentest tools and a Kali container |
 
-Pentest pakket installeren op een geinstalleerd systeem: `sudo apt install ./tezcaros-pentest_*.deb` en daarna `tz pentest create`.
+To install the pentest package on an installed system: `sudo apt install ./tezcaros-pentest_*.deb`, then `tz pentest create`.
 
-## Het tz commando
+## The tz command
 
 ```text
-tz update       alles bijwerken
-tz status       overzicht van het systeem
-tz check        snelle beveiligingscontrole
-tz dns portal   DNS over TLS even soepeler voor een captive portal
-tz pentest      Kali container maken of openen
-tz backup       versleutelde back-up met restic
-tz audit        Lynis audit met rapport
+tz update       update everything
+tz status       system overview
+tz check        quick security check
+tz dns portal   relax DNS over TLS for a captive portal
+tz pentest      create or enter the Kali container
+tz backup       encrypted backup with restic
+tz audit        Lynis audit with a report
 ```
 
-## Zelf bouwen
+## Building it yourself
 
-Je hebt een Linux machine met Docker of Podman nodig en ongeveer 20 GB vrije ruimte.
+You need a Linux machine with Docker or Podman and about 20 GB of free space.
 
 ```sh
 git clone https://github.com/c1nq/tezcaros-linux.git
@@ -49,16 +49,16 @@ sudo scripts/build-iso.sh
 tests/boot-test.sh out/tezcaros-amd64.iso
 ```
 
-Voor een build die precies te herhalen is kun je een vaste snapshot van het Debian archief gebruiken, bijvoorbeeld `TZ_SNAPSHOT=20261201T000000Z sudo -E scripts/build-iso.sh`.
+For a build that can be repeated exactly, use a fixed snapshot of the Debian archive, for example `TZ_SNAPSHOT=20261201T000000Z sudo -E scripts/build-iso.sh`.
 
-GitHub Actions bouwt de ISO bij elke push naar main, test hem in QEMU en zet hem als artifact klaar.
+GitHub Actions builds the ISO on every push to main and on every pull request, tests it in QEMU and keeps it as an artifact.
 
-## Testen en wat nog niet getest is
+## Testing and what is not tested yet
 
-Zie [docs/testen.md](docs/testen.md). Daar staat ook hoe je de ISO veilig op een USB stick zet.
+See [docs/testing.md](docs/testing.md). It also explains how to write the ISO to a USB stick safely.
 
-## Licenties
+## Licenses
 
-Mijn eigen scripts en configuratie vallen onder de GPL 3.0 of later, het logo en de wallpaper onder CC BY-SA 4.0. Wat er verder in de ISO zit staat in [docs/licenties.md](docs/licenties.md).
+The scripts and configuration in this repository are licensed under the GPL 3.0 or later, the logo and wallpaper under CC BY-SA 4.0. Everything else in the ISO is listed in [docs/licenses.md](docs/licenses.md).
 
-Tezcaros is een eigen project en heeft niks met het Debian project te maken. Debian is een geregistreerd handelsmerk van Software in the Public Interest, Inc.
+Tezcaros is an independent project and is not affiliated with the Debian project. Debian is a registered trademark of Software in the Public Interest, Inc.

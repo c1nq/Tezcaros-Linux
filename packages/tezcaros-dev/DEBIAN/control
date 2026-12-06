@@ -6,7 +6,7 @@ Section: metapackages
 Priority: optional
 Depends: build-essential, gcc, clang, lld, gdb, cmake, ninja-build, meson, pkgconf, python3, python3-venv, python3-pip, pipx, rustc, cargo, golang-go, nodejs, npm, podman, buildah, distrobox, uidmap, passt, qemu-system-x86, qemu-utils, ovmf, git, git-lfs, lazygit, neovim, zsh, zsh-autosuggestions, zsh-syntax-highlighting, tmux, starship, ripgrep, fd-find, bat, eza, fzf, btop, shellcheck, wget
 Suggests: docker.io, virt-manager
-Description: Tezcaros Linux ontwikkelomgeving
- Compilers en talen (gcc, clang, python, rust, go, node), rootless podman,
- QEMU en een terminal omgeving met zsh, tmux, starship en moderne CLI tools.
- VSCodium komt als Flatpak via de first boot setup.
+Description: Tezcaros Linux development environment
+ Compilers and languages (gcc, clang, python, rust, go, node), rootless
+ podman, QEMU and a terminal setup with zsh, tmux, starship and modern CLI
+ tools. VSCodium comes as a Flatpak through the first boot setup.
