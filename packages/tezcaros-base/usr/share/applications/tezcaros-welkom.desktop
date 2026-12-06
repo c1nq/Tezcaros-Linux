@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Tezcaros welkom
-Comment=Beveiliging en programma's instellen
-Exec=/usr/bin/tezcaros-welkom --opnieuw
-Icon=tezcaros
-Categories=System;Settings;

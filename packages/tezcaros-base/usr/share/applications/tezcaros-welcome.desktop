@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Tezcaros Welcome
+Comment=Set up security and applications
+Exec=/usr/bin/tezcaros-welcome --rerun
+Icon=tezcaros
+Categories=System;Settings;

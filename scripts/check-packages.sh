@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# check-packages.sh - controleert dat elk pakket uit de package lists en de
-# Depends van de metapakketten echt bestaat in Debian trixie. Draait in een
-# debian:trixie container met contrib en non-free-firmware aan.
+# check-packages.sh - checks that every package in the package lists and in the
+# Depends of the metapackages really exists in Debian trixie. Runs in a
+# debian:trixie container with contrib and non-free-firmware enabled.
 #
-# Gebruik: scripts/check-packages.sh
+# Usage: scripts/check-packages.sh
 
 set -o errexit
 set -o nounset
@@ -14,9 +14,9 @@ main() {
 	local root missing=0 pkg alt ok
 	root=$(cd "$(dirname "$0")/.." && pwd)
 
-	command -v apt-cache >/dev/null || { echo "apt-cache ontbreekt" >&2; exit 1; }
+	command -v apt-cache >/dev/null || { echo "apt-cache not found" >&2; exit 1; }
 
-	# Alle namen verzamelen: package lists plus Depends/Suggests van eigen pakketten
+	# Collect all names: package lists plus Depends/Suggests of our own packages
 	mapfile -t names < <(
 		{
 			grep -hv '^\s*#' "$root"/config/package-lists/*.list.chroot | grep -v '^tezcaros-' || true
@@ -28,11 +28,11 @@ main() {
 
 	for pkg in "${names[@]}"; do
 		ok=0
-		# Alternatieven (a | b): een van beide is genoeg
+		# Alternatives (a | b): one of them is enough
 		IFS='|' read -ra alts <<<"$pkg"
 		for alt in "${alts[@]}"; do
 			alt=$(echo "$alt" | xargs)
-			# Echt pakket, of een virtueel pakket dat door een ander pakket wordt geleverd
+			# A real package, or a virtual package provided by another package
 			if apt-cache show "$alt" >/dev/null 2>&1; then
 				ok=1
 			elif [[ -n $(apt-cache showpkg "$alt" 2>/dev/null | sed -n '/^Reverse Provides:/,$p' | tail -n +2) ]]; then
@@ -47,7 +47,7 @@ main() {
 		fi
 	done
 
-	echo "Totaal ontbrekend: $missing"
+	echo "Total missing: $missing"
 	[[ $missing -eq 0 ]]
 }
 

@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 #
-# boot-test.sh - start de ISO in QEMU (UEFI), wacht tot de live sessie volledig
-# is opgestart en controleert het rapport dat tezcaros-ci-report naar de seriele
-# poort ttyS1 schrijft (ttyS0 is de console met getty). Kernel en initrd worden uit de ISO gehaald zodat we de
-# parameter tezcaros.ci=1 kunnen meegeven zonder het bootmenu te bedienen.
+# boot-test.sh - boots the ISO in QEMU (UEFI), waits until the live session is
+# fully up and checks the report that tezcaros-ci-report writes to serial port
+# ttyS1 (ttyS0 is the console with a getty). Kernel and initrd are extracted
+# from the ISO so we can pass tezcaros.ci=1 without driving the boot menu.
 #
-# Gebruik: tests/boot-test.sh pad/naar/tezcaros-amd64.iso [timeout_seconden]
+# Usage: tests/boot-test.sh path/to/tezcaros-amd64.iso [timeout_seconds]
 
 set -o errexit
 set -o nounset
 set -o pipefail
 
 main() {
-	local iso=${1:?gebruik: $0 <iso> [timeout]} timeout=${2:-900}
+	local iso=${1:?usage: $0 <iso> [timeout]} timeout=${2:-900}
 	local work accel ovmf log report
 	for c in qemu-system-x86_64 xorriso; do
-		command -v "$c" >/dev/null || { echo "$c ontbreekt" >&2; exit 1; }
+		command -v "$c" >/dev/null || { echo "$c not found" >&2; exit 1; }
 	done
 
 	work=$(mktemp -d)
@@ -29,7 +29,7 @@ main() {
 	done
 	accel="tcg"
 	[[ -w /dev/kvm ]] && accel="kvm"
-	echo "QEMU met accel=$accel, firmware=${ovmf:-SeaBIOS}, log=$log"
+	echo "QEMU with accel=$accel, firmware=${ovmf:-SeaBIOS}, log=$log"
 
 	# shellcheck disable=SC2054
 	local args=(
@@ -55,22 +55,27 @@ main() {
 	cat "$report" 2>/dev/null || true
 	log=$report
 
-	local fails=0
-	grep -q 'TEZCAROS-CI-END' "$log" || { echo "FOUT: geen volledig CI rapport binnen ${timeout}s"; tail -n 80 "${LOG:-$work/serial.log}" 2>/dev/null || true; exit 1; }
-	# apparmor.service wordt door Debian bewust overgeslagen op een live overlay
-	# (ConditionPathExists=!/run/live/overlay/work), daarom niet in deze lijst.
-	grep -q 'ConditionResult=no' "$log" && echo "let op: apparmor.service overgeslagen op live overlay (verwacht)"
+	local fails=0 p
+	grep -q 'TEZCAROS-CI-END' "$log" || { echo "ERROR: no complete CI report within ${timeout}s"; tail -n 80 "${LOG:-$work/serial.log}" 2>/dev/null || true; exit 1; }
+	# Debian deliberately skips apparmor.service on a live overlay
+	# (ConditionPathExists=!/run/live/overlay/work), so it is not in this list.
+	grep -q 'ConditionResult=no' "$log" && echo "note: apparmor.service skipped on the live overlay (expected)"
 	for unit in sddm nftables systemd-resolved NetworkManager; do
-		grep -q "unit $unit: active" "$log" || { echo "FOUT: $unit niet actief"; fails=$((fails + 1)); }
+		grep -q "unit $unit: active" "$log" || { echo "ERROR: $unit not active"; fails=$((fails + 1)); }
 	done
-	grep -q 'nft tezcaros table: loaded' "$log" || { echo "FOUT: firewall regels niet geladen"; fails=$((fails + 1)); }
-	grep -q 'apparmor: Yes' "$log" || { echo "FOUT: AppArmor uit"; fails=$((fails + 1)); }
-	grep -q '\[PASS\] DNS over TLS strikt' "$log" || { echo "FOUT: DNS over TLS niet strikt"; fails=$((fails + 1)); }
-	grep -q 'os: Tezcaros Linux' "$log" || { echo "FOUT: os-release niet Tezcaros"; fails=$((fails + 1)); }
-	grep "^lynis hardening_index=" "$log" || echo "let op: geen Lynis index in het rapport"
+	grep -q 'nft tezcaros table: loaded' "$log" || { echo "ERROR: firewall rules not loaded"; fails=$((fails + 1)); }
+	grep -q 'apparmor: Yes' "$log" || { echo "ERROR: AppArmor off"; fails=$((fails + 1)); }
+	grep -q '\[PASS\] DNS over TLS strict' "$log" || { echo "ERROR: DNS over TLS not strict"; fails=$((fails + 1)); }
+	grep -q 'os: Tezcaros Linux' "$log" || { echo "ERROR: os-release is not Tezcaros"; fails=$((fails + 1)); }
+	# The installer must work offline: the bootloader packages have to be in the live image
+	for p in grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr; do
+		grep -q "installer package $p: ii" "$log" || { echo "ERROR: $p not installed in the live image"; fails=$((fails + 1)); }
+	done
+	grep -q 'resolv.conf: ../run/systemd/resolve/stub-resolv.conf' "$log" || { echo "ERROR: /etc/resolv.conf is not the systemd-resolved stub link"; fails=$((fails + 1)); }
+	grep "^lynis hardening_index=" "$log" || echo "note: no Lynis index in the report"
 
-	if (( fails > 0 )); then echo "Boottest mislukt: $fails fouten"; exit 1; fi
-	echo "Boottest geslaagd"
+	if (( fails > 0 )); then echo "Boot test failed: $fails errors"; exit 1; fi
+	echo "Boot test passed"
 }
 
 main "$@"

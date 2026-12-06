@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# tezcaros-welkom - first boot setup na de eerste login op een geinstalleerd systeem.
-# Zet het thema, en biedt FIDO2, SSH sleutel, VSCodium en back-up aan.
-# Opnieuw draaien kan altijd: tezcaros-welkom --opnieuw
+# tezcaros-welcome - first boot setup after the first login on an installed system.
+# Applies the theme and offers FIDO2, an SSH key, VSCodium and backups.
+# Run it again at any time: tezcaros-welcome --rerun
 
 set -o nounset
 set -o pipefail
 
-readonly MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/tezcaros/welkom-klaar"
-readonly TITLE="Tezcaros welkom"
+readonly MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/tezcaros/welcome-done"
+readonly TITLE="Welcome to Tezcaros"
 
 ask() { kdialog --title "$TITLE" --yesno "$(printf '%b' "$1")"; }
 info() { kdialog --title "$TITLE" --msgbox "$(printf '%b' "$1")"; }
@@ -23,61 +23,61 @@ apply_theme() {
 fido2_present() { command -v fido2-token >/dev/null && [[ -n $(fido2-token -L 2>/dev/null) ]]; }
 
 setup_u2f_login() {
-	ask "FIDO2 sleutel koppelen als tweede factor voor inloggen en sudo?\n\nNa dit koppelen heb je de sleutel ALTIJD nodig om in te loggen. Koppel bij voorkeur ook een tweede reservesleutel." || return 0
+	ask "Link a FIDO2 key as a second factor for login and sudo?\n\nAfter linking you ALWAYS need the key to log in. Preferably link a second backup key as well." || return 0
 	local line
-	kdialog --title "$TITLE" --passivepopup "Raak je sleutel aan als hij knippert" 10 &
+	kdialog --title "$TITLE" --passivepopup "Touch your key when it blinks" 10 &
 	if ! line=$(pamu2fcfg -u "$USER"); then
-		fail "Koppelen mislukt. Zit de sleutel erin?"
+		fail "Linking failed. Is the key plugged in?"
 		return 0
 	fi
 	if printf '%s\n' "$line" | pkexec tee -a /etc/tezcaros/u2f_mappings >/dev/null; then
-		info "Sleutel gekoppeld. Test het eerst met: sudo true\n\nKwijt? Log in via een herstel USB en haal je regel uit /etc/tezcaros/u2f_mappings."
+		info "Key linked. Test it first with: sudo true\n\nLost it? Boot a recovery USB and remove your line from /etc/tezcaros/u2f_mappings."
 	else
-		fail "Opslaan mislukt (geen beheerdersrechten)."
+		fail "Saving failed (no administrator rights)."
 	fi
 }
 
 setup_ssh_sk() {
 	[[ -e $HOME/.ssh/id_ed25519_sk ]] && return 0
-	ask "SSH sleutel maken die op je FIDO2 sleutel staat (ed25519-sk)?" || return 0
+	ask "Create an SSH key that lives on your FIDO2 key (ed25519-sk)?" || return 0
 	mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
 	konsole --hold -e ssh-keygen -t ed25519-sk -f "$HOME/.ssh/id_ed25519_sk"
 }
 
 setup_vscodium() {
-	ask "VSCodium installeren als Flatpak (sandboxed) van Flathub?" || return 0
+	ask "Install VSCodium as a sandboxed Flatpak from Flathub?" || return 0
 	flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo &&
 		konsole --hold -e flatpak install --user --assumeyes flathub com.vscodium.codium
 }
 
 setup_backup() {
-	ask "Versleutelde back-up met restic instellen? (tz backup init)" || return 0
+	ask "Set up an encrypted backup with restic? (tz backup init)" || return 0
 	konsole --hold -e tz backup init
 }
 
 main() {
-	[[ ${1:-} == "--opnieuw" ]] && rm -f "$MARKER"
+	[[ ${1:-} == "--rerun" ]] && rm -f "$MARKER"
 	[[ -e $MARKER ]] && exit 0
 
 	apply_theme
 
-	# In de live sessie alleen het thema, de rest hoort bij een installatie
+	# In the live session only the theme, the rest belongs to an installed system
 	if grep -qw 'boot=live' /proc/cmdline; then
 		exit 0
 	fi
 
-	info "Welkom bij Tezcaros Linux.\n\nIn een paar stappen zetten we de beveiliging af. Alles kun je later nog doen met: tezcaros-welkom --opnieuw"
+	info "Welcome to Tezcaros Linux.\n\nA few steps finish the security setup. You can do all of this later with: tezcaros-welcome --rerun"
 
 	if fido2_present; then
 		setup_u2f_login
 		setup_ssh_sk
 	else
-		info "Geen FIDO2 sleutel gevonden. Steek hem later in en draai: tezcaros-welkom --opnieuw"
+		info "No FIDO2 key found. Plug it in later and run: tezcaros-welcome --rerun"
 	fi
 	setup_vscodium
 	setup_backup
 
-	info "Klaar. Controleer de beveiliging met: tz check"
+	info "Done. Check the security setup with: tz check"
 	mkdir -p "$(dirname "$MARKER")" && touch "$MARKER"
 }
 

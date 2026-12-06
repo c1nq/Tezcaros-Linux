@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
-# os-release van base-files (Essential) omleiden. Met --no-rename, omdat een
-# Essential bestand nooit even mag ontbreken. We bewaren zelf een kopie.
+# Divert os-release from base-files (Essential). With --no-rename, because an
+# Essential file must never be missing, not even briefly. We keep our own copy.
 if [ "$1" = "install" ] || [ "$1" = "upgrade" ]; then
 	if [ ! -e /usr/lib/os-release.debian ] && [ -f /usr/lib/os-release ] && [ ! -L /usr/lib/os-release ]; then
 		cp -p /usr/lib/os-release /usr/lib/os-release.debian

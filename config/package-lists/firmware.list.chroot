@@ -1,4 +1,4 @@
-# Firmware uit non-free-firmware, nodig voor wifi en GPU op echte hardware
+# Firmware from non-free-firmware, needed for wifi and GPUs on real hardware
 firmware-linux-free
 firmware-misc-nonfree
 firmware-iwlwifi

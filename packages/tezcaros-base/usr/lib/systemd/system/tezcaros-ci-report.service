@@ -1,5 +1,5 @@
 [Unit]
-Description=Tezcaros CI rapport naar tweede seriele poort (ttyS1)
+Description=Tezcaros CI report to the second serial port (ttyS1)
 ConditionKernelCommandLine=tezcaros.ci=1
 After=graphical.target nftables.service systemd-resolved.service apparmor.service
 Wants=graphical.target

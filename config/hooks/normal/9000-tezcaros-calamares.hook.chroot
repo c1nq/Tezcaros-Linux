@@ -1,21 +1,46 @@
 #!/bin/sh
-# Calamares van Debian omzetten naar Tezcaros branding en de juiste EFI map.
+# Adjust Debian's Calamares settings for Tezcaros: branding, a confirmation
+# before the disk is wiped, and a bootloader step that puts shim on the EFI
+# fallback path so the installed system boots with Secure Boot.
+# Every change is verified, so a renamed key in a future Debian release
+# breaks the build instead of silently shipping a broken installer.
 set -e
 
 S=/etc/calamares/settings.conf
-if [ -f "$S" ]; then
-	sed -i 's/^branding:.*/branding: tezcaros/' "$S"
-	grep -q '^branding: tezcaros' "$S"
-else
-	echo "W: $S ontbreekt, controleer calamares-settings-debian" >&2
-fi
-
-# De gesigneerde GRUB van Debian zoekt zijn config in /EFI/debian (Secure Boot)
 B=/etc/calamares/modules/bootloader.conf
-if [ -f "$B" ]; then
-	if grep -q '^efiBootloaderId:' "$B"; then
-		sed -i 's/^efiBootloaderId:.*/efiBootloaderId: "debian"/' "$B"
+
+fail() { echo "E: tezcaros-calamares: $*" >&2; exit 1; }
+
+# set_key <file> <key> <value>: set a top level YAML key, add it if missing
+set_key() {
+	if grep -q "^$2:" "$1"; then
+		sed -i "s|^$2:.*|$2: $3|" "$1"
 	else
-		printf '\nefiBootloaderId: "debian"\n' >> "$B"
+		printf '\n%s: %s\n' "$2" "$3" >> "$1"
 	fi
-fi
+	grep -qxF "$2: $3" "$1" || fail "could not set $2 in $1"
+}
+
+[ -f "$S" ] || fail "$S is missing, check calamares-settings-debian"
+[ -f "$B" ] || fail "$B is missing, check calamares-settings-debian"
+[ -x /usr/lib/tezcaros/grub-install ] || fail "/usr/lib/tezcaros/grub-install is missing, check tezcaros-base"
+
+set_key "$S" branding tezcaros
+# Ask before partitioning starts. Tezcaros goes on real laptops.
+set_key "$S" prompt-install true
+
+# Signed GRUB from Debian looks for its config in /EFI/debian (Secure Boot)
+set_key "$B" efiBootloaderId '"debian"'
+# Calamares' own fallback copies grubx64.efi to EFI/BOOT/BOOTX64.EFI. With
+# Secure Boot the firmware only trusts shim, so that copy fails with
+# "Access Denied". Our grub-install wrapper installs shim there instead.
+set_key "$B" installEFIFallback false
+set_key "$B" grubInstall '"/usr/lib/tezcaros/grub-install"'
+
+# Print the effective installer config into the build log, so CI shows what
+# Debian ships and what we changed.
+for f in "$S" "$B" /etc/calamares/modules/mount.conf \
+	/usr/share/calamares/helpers/calamares-bootloader-config; do
+	echo "=== tezcaros-calamares: $f"
+	cat "$f" 2>/dev/null || echo "(missing)"
+done

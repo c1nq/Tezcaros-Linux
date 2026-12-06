@@ -1,4 +1,4 @@
-Name: Tezcaros FIDO2 tweede factor (pam_u2f)
+Name: Tezcaros FIDO2 second factor (pam_u2f)
 Default: yes
 Priority: 0
 Auth-Type: Additional
